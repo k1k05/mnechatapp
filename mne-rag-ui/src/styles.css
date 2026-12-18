@@ -1,0 +1,59 @@
+/* You can add global styles to this file, and also import other style files */
+@import 'highlight.js/styles/atom-one-dark.css';
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+
+body {
+  background-color: #f8f9fa;
+}
+
+.markdown-body p:last-child,
+.markdown-body ul:last-child,
+.markdown-body ol:last-child,
+.markdown-body pre:last-child {
+  margin-bottom: 0;
+}
+
+/* Kod w środku zdania, np. `raw.info` */
+.markdown-body :not(pre) > code {
+  background-color: #f1f3f5;
+  color: #c92a2a;
+  padding: 0.15em 0.38em;
+  border-radius: 0.25rem;
+  font-size: 0.88em;
+}
+
+/* Bloki kodu ```python ... ``` */
+.markdown-body pre {
+  background-color: #212529;
+  color: #f8f9fa;
+  padding: 0.9rem 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: 0.75rem 0;
+}
+
+.markdown-body pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: inherit;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.markdown-body p {
+  margin-bottom: 0.65rem;
+}
