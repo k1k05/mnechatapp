@@ -29,6 +29,14 @@ body {
   font-size: 0.88em;
 }
 
+.auto-resize-input {
+  resize: none;
+  overflow-y: hidden;
+  max-height: 160px;
+  line-height: 1.5;
+}
+
+
 /* Bloki kodu ```python ... ``` */
 .markdown-body pre {
   background-color: #212529;

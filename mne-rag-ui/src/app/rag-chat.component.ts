@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Marked } from 'marked';
@@ -48,10 +48,10 @@ interface DisplayMessage {
           </div>
         </aside>
 
-        <!-- Prawa kolumna: przewijany czat + stałe pole na dole -->
+        <!-- Prawa kolumna: przewijany czat + lewitujące pole na dole -->
         <main class="d-flex flex-column flex-grow-1 overflow-hidden">
           <!-- Główna sekcja rozmowy (jedyny element ze scrollbarem) -->
-          <div class="flex-grow-1 overflow-y-auto p-4">
+          <div class="flex-grow-1 overflow-y-auto px-4 pt-4 pb-2">
             <div class="mx-auto d-flex flex-column gap-3" style="max-width: 820px;">
               @if (!messages().length && !loading()) {
                 <div class="text-center text-muted py-5 my-5">
@@ -122,20 +122,22 @@ interface DisplayMessage {
             </div>
           </div>
 
-          <!-- Stała sekcja dolna z polem zapytania -->
-          <div class="bg-white border-top p-3 flex-shrink-0">
+          <!-- Lewitujące pole zapytania (bez białego tła pod spodem) -->
+          <div class="px-4 pb-4 pt-2 flex-shrink-0">
             <div class="mx-auto" style="max-width: 820px;">
-              <div class="input-group input-group-lg">
-                <input
-                  type="text"
-                  class="form-control border-0 bg-light"
+              <div class="prompt-box d-flex align-items-end gap-2 bg-white border rounded-4 p-2 shadow-sm">
+                <textarea
+                  #promptInput
+                  rows="1"
+                  class="form-control border-0 bg-transparent shadow-none auto-resize-input"
                   [(ngModel)]="query"
-                  (keyup.enter)="send()"
+                  (input)="autoResize($event)"
+                  (keydown.enter)="onEnter($event)"
                   placeholder="Zadaj pytanie o MNE-Python..."
                   [disabled]="loading()"
-                />
+                ></textarea>
                 <button
-                  class="btn btn-dark px-4"
+                  class="btn btn-dark rounded-3 px-4 py-2 flex-shrink-0"
                   (click)="send()"
                   [disabled]="loading() || !query.trim()"
                 >
@@ -153,8 +155,32 @@ interface DisplayMessage {
       </div>
     </div>
   `,
+  styles: [
+    `
+      .prompt-box {
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .prompt-box:focus-within {
+        border-color: #adb5bd !important;
+        box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.08) !important;
+      }
+
+      .auto-resize-input {
+        resize: none;
+        overflow-y: hidden;
+        height: 40px;
+        min-height: 40px;
+        max-height: 160px;
+        line-height: 1.5;
+        transition: height 0.08s ease-out;
+      }
+    `,
+  ],
 })
 export class RagChatComponent {
+  @ViewChild('promptInput') promptInput?: ElementRef<HTMLTextAreaElement>;
+
   private rag = inject(RagService);
   private sanitizer = inject(DomSanitizer);
 
@@ -181,6 +207,42 @@ export class RagChatComponent {
     return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 
+  autoResize(event: Event): void {
+    const textarea = event.target as HTMLTextAreaElement;
+    const maxHeight = 160;
+    const prevHeight = textarea.offsetHeight;
+
+    // Wyłączamy na chwilę transition, żeby zmierzyć docelowy scrollHeight bez skakania
+    textarea.style.transition = 'none';
+    textarea.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(textarea.scrollHeight, 40), maxHeight);
+
+    // Wracamy do poprzedniej wysokości i wymuszamy reflow, potem płynnie przechodzimy do nowej
+    textarea.style.height = `${prevHeight}px`;
+    void textarea.offsetHeight;
+    textarea.style.transition = 'height 0.08s ease-out';
+    textarea.style.height = `${nextHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }
+
+  onEnter(event: Event): void {
+    const e = event as KeyboardEvent;
+    if (!e.shiftKey) {
+      e.preventDefault();
+      if (!this.loading() && this.query.trim()) {
+        this.send();
+      }
+    }
+  }
+
+  private resetInputHeight(): void {
+    if (this.promptInput?.nativeElement) {
+      const el = this.promptInput.nativeElement;
+      el.style.height = '40px';
+      el.style.overflowY = 'hidden';
+    }
+  }
+
   send() {
     const q = this.query.trim();
     if (!q || this.loading()) return;
@@ -191,11 +253,12 @@ export class RagChatComponent {
 
     this.messages.update((msgs) => [...msgs, { role: 'user', content: q }]);
     this.query = '';
+    this.resetInputHeight();
     this.loading.set(true);
     this.error.set(null);
 
     this.rag.ask(q, historyToSend).subscribe({
-      next: (res) => {
+      next: (res: any) => {
         this.messages.update((msgs) => [
           ...msgs,
           {
@@ -208,7 +271,7 @@ export class RagChatComponent {
         ]);
         this.loading.set(false);
       },
-      error: (err) => {
+      error: (err: any) => {
         this.error.set('Błąd połączenia z API: ' + (err.message ?? 'nieznany błąd'));
         this.loading.set(false);
       },
